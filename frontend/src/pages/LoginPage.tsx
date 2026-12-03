@@ -36,10 +36,7 @@ export default function LoginPage() {
     // Hébergement gratuit : le serveur s'endort et met jusqu'à une minute à se réveiller.
     const [isSlow, setIsSlow] = useState(false);
     useEffect(() => {
-        if (!isSubmitting) {
-            setIsSlow(false);
-            return;
-        }
+        if (!isSubmitting) return;
         const timer = setTimeout(() => setIsSlow(true), 4000);
         return () => clearTimeout(timer);
     }, [isSubmitting]);
@@ -52,6 +49,7 @@ export default function LoginPage() {
 
     const onSubmit = async (values: LoginFormValues) => {
         setServerError(null);
+        setIsSlow(false);
         try {
             await login(values.email, values.password);
             navigate(from, { replace: true });
@@ -106,11 +104,12 @@ export default function LoginPage() {
                         </p>
                     )}
 
-                    {isSlow && (
+                    {isSubmitting && isSlow && (
                         <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
                             Le serveur de démo se réveille (hébergement gratuit), cela peut prendre jusqu'à une minute…
                         </p>
                     )}
+
                     <button
                         type="submit"
                         disabled={isSubmitting}
