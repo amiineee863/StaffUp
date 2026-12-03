@@ -1,0 +1,52 @@
+# Protocole d'origine : si un proxy placé devant nous (hébergeur, HTTPS) l'a déjà indiqué,
+# on le conserve ; sinon on prend celui de la requête reçue.
+map $http_x_forwarded_proto $forwarded_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+
+server {
+    listen 8080;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+
+    gzip on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+    gzip_min_length 1024;
+
+    # ---- API : redirigée vers le backend (même origine -> pas de CORS) ----
+    location /api/ {
+        proxy_pass ${BACKEND_URL};
+        # $http_host = l'hôte AVEC le port, tel que vu par le navigateur (ex. localhost:3000)
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 90s;   # l'analyse IA peut prendre du temps
+    }
+
+    # ---- Documentation de l'API (Swagger), pratique pour la démo ----
+    location ~ ^/(swagger-ui|v3/api-docs) {
+        proxy_pass ${BACKEND_URL};
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+
+    # ---- Fichiers JS/CSS générés par Vite (nom avec hash) : cache long ----
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    # ---- Application React (SPA) : toute autre URL renvoie index.html ----
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;
+    }
+}
