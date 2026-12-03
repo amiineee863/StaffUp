@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/error").permitAll()
+                        .requestMatchers("/actuator/health/**").permitAll()
                         // Comptes : ADMIN uniquement
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         // Compétences d'un consultant : affiné par @PreAuthorize dans le controller

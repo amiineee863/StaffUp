@@ -1,0 +1,26 @@
+# Profil de production : activé par SPRING_PROFILES_ACTIVE=prod (voir le Dockerfile).
+# Ces valeurs s'ajoutent à application.yaml et remplacent celles qui ont le même nom.
+
+spring:
+  docker:
+    compose:
+      enabled: false          # pas de "docker compose" lancé par Spring en production
+
+staffup:
+  jwt:
+    secret: ${JWT_SECRET}     # PAS de valeur par défaut : l'appli refuse de démarrer sans vrai secret
+
+server:
+  forward-headers-strategy: framework   # derrière un proxy (Nginx, hébergeur) : respecte X-Forwarded-*
+  shutdown: graceful                     # termine les requêtes en cours avant de s'arrêter
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health       # seul /actuator/health est exposé
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never     # pas de détails internes visibles publiquement
