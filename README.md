@@ -111,6 +111,88 @@ cd backend && ./mvnw verify          # tests unitaires + intégration (Docker re
 cd frontend && npm run lint && npm run build
 ```
 
+## Déploiement
+
+L'application est déployée en continu sur des services gratuits :
+
+| Composant | Hébergement | Détails |
+|---|---|---|
+| Frontend React | **Render** (site statique) | Build Vite servi depuis un CDN, toujours disponible |
+| API Spring Boot | **Render** (web service Docker) | Image construite depuis `backend/Dockerfile`, région Francfort |
+| Base de données | **Neon** (PostgreSQL 17 géré) | Connexion chiffrée (SSL), région Francfort |
+
+```mermaid
+flowchart LR
+    U[Navigateur] -->|HTTPS| F["staffup.onrender.com<br/>site statique React"]
+    U -->|"REST + JWT (CORS)"| A["staffup-api.onrender.com<br/>Spring Boot en Docker"]
+    A -->|"JDBC + SSL"| D[("Neon<br/>PostgreSQL 17")]
+```
+
+### Chaîne CI/CD
+
+```mermaid
+flowchart LR
+    B[Branche de fonctionnalité] --> PR[Pull request]
+    PR --> CI["GitHub Actions<br/>tests backend + lint/build front"]
+    CI -->|"checks verts"| M[Merge sur main]
+    M --> R["Render reconstruit<br/>et redéploie automatiquement"]
+```
+
+- Chaque **pull request** déclenche la CI : `./mvnw verify` (tests unitaires + intégration avec Testcontainers) et `npm run lint && npm run build`.
+- La branche `main` est protégée : on ne peut pas merger si la CI échoue.
+- Chaque **merge sur `main`** redéploie automatiquement l'API et le front sur Render.
+
+### Images Docker
+
+Les deux images utilisent un **build multi-stage**, pour une image finale légère qui ne contient ni compilateur ni code source :
+
+| Image | Étape de build | Image d'exécution | Particularités |
+|---|---|---|---|
+| Backend | `eclipse-temurin:21-jdk-alpine` + Maven | `eclipse-temurin:21-jre-alpine` | Jar découpé en couches, utilisateur non-root, health check sur `/actuator/health` |
+| Frontend | `node:22-alpine` | `nginx-unprivileged:alpine` | Nginx sans root, reverse proxy `/api`, fallback SPA, cache long des assets |
+
+L'image Nginx du front est utilisée avec `docker compose` (front et API sur la même origine, donc sans CORS).
+Sur Render, le front est déployé en site statique, ce qui évite de consommer les heures gratuites d'un deuxième conteneur.
+
+### Configuration de production
+
+Le profil Spring `prod` (`application-prod.yml`) est activé dans l'image Docker. Toute la configuration passe par **variables d'environnement** (aucun secret dans le code) :
+
+| Variable | Rôle |
+|---|---|
+| `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | Connexion à PostgreSQL (`?sslmode=require`) |
+| `JWT_SECRET` | Clé de signature des jetons. Obligatoire en prod : l'application refuse de démarrer sans elle |
+| `CORS_ALLOWED_ORIGINS` | Origine autorisée à appeler l'API (l'URL exacte du front) |
+| `STAFFUP_AI_PROVIDER` | `none` en ligne (analyse par mots-clés), `ollama` en local |
+| `JAVA_TOOL_OPTIONS` | JVM adaptée à un conteneur de 512 Mo (SerialGC, démarrage rapide) |
+| `PORT` | Port imposé par l'hébergeur (8080 par défaut) |
+| `VITE_API_URL` | URL de l'API, inscrite dans le front **au moment du build** |
+
+Points d'attention en production :
+
+- **Health check** : Render surveille `/actuator/health`, qui vérifie aussi la connexion à la base.
+- **Derrière un proxy** : `server.forward-headers-strategy: framework` permet à Spring de connaître l'URL vue par le navigateur (en-têtes `X-Forwarded-*`).
+- **Arrêt propre** : `server.shutdown: graceful` termine les requêtes en cours lors d'un redéploiement.
+- **Migrations** : Flyway applique automatiquement le schéma et les données de démo au premier démarrage.
+- **Secrets distincts** entre le développement et la production.
+
+### Limites de l'hébergement gratuit
+
+- L'API **s'endort après 15 minutes** sans trafic et met jusqu'à une minute à se réveiller. Le front affiche un message pendant ce temps.
+- Pas de GPU : l'analyse IA tourne en **mode mots-clés** en ligne. Le mode LLM (Ollama) s'active en local.
+- La démo est publique : une branche Neon `demo-seed` sert de point de restauration des données.
+
+### Redéployer sa propre instance
+
+1. Créer une base PostgreSQL (par exemple sur Neon) et récupérer l'URL de connexion **directe** (sans pooler, pour Flyway).
+2. Créer un **web service Docker** pointant sur le dossier `backend`, avec les variables ci-dessus et le health check `/actuator/health`.
+3. Créer un **site statique** pointant sur le dossier `frontend` :
+    - build : `npm ci && npm run build`
+    - dossier publié : `dist`
+    - variable `VITE_API_URL` = URL de l'API
+    - règle de réécriture `/*` → `/index.html` (pour que le rafraîchissement d'une page fonctionne)
+4. Renseigner l'URL exacte du front dans `CORS_ALLOWED_ORIGINS`, sans `/` final.
+
 ## Pistes d'amélioration
 
 - Refresh tokens et stockage du jeton dans un cookie `httpOnly`
