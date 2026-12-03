@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -33,6 +33,14 @@ export default function LoginPage() {
         formState: { errors, isSubmitting },
     } = useForm<LoginFormValues>({ resolver: zodResolver(loginSchema) });
 
+    // Hébergement gratuit : le serveur s'endort et met jusqu'à une minute à se réveiller.
+    const [isSlow, setIsSlow] = useState(false);
+    useEffect(() => {
+        if (!isSubmitting) return;
+        const timer = setTimeout(() => setIsSlow(true), 4000);
+        return () => clearTimeout(timer);
+    }, [isSubmitting]);
+
     const from = (location.state as { from?: Location } | null)?.from?.pathname ?? "/";
 
     if (user) {
@@ -41,6 +49,7 @@ export default function LoginPage() {
 
     const onSubmit = async (values: LoginFormValues) => {
         setServerError(null);
+        setIsSlow(false);
         try {
             await login(values.email, values.password);
             navigate(from, { replace: true });
@@ -92,6 +101,12 @@ export default function LoginPage() {
                     {serverError && (
                         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
                             {serverError}
+                        </p>
+                    )}
+
+                    {isSubmitting && isSlow && (
+                        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">
+                            Le serveur de démo se réveille (hébergement gratuit), cela peut prendre jusqu'à une minute…
                         </p>
                     )}
 

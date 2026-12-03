@@ -5,12 +5,15 @@ spring:
   docker:
     compose:
       enabled: false          # pas de "docker compose" lancé par Spring en production
-
+  datasource:
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:5}   # petite base gratuite : peu de connexions simultanées
 staffup:
   jwt:
     secret: ${JWT_SECRET}     # PAS de valeur par défaut : l'appli refuse de démarrer sans vrai secret
 
 server:
+  port: ${PORT:8080}                   # l'hébergeur impose son port via la variable PORT
   forward-headers-strategy: framework   # derrière un proxy (Nginx, hébergeur) : respecte X-Forwarded-*
   shutdown: graceful                     # termine les requêtes en cours avant de s'arrêter
 
