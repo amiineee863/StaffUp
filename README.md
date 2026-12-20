@@ -205,4 +205,4 @@ Points d'attention en production :
 
 **Amine** — étudiant en Master 1 MIAGE, Université de Lille.
 Recherche un stage de développeur Java / Spring Boot / React d'avril à août/septembre 2027.
-[LinkedIn](https://www.linkedin.com/in/TON-PROFIL) · [GitHub](https://github.com/amiineee863)
+[LinkedIn](https://www.linkedin.com/in/mohamed-elamine-hadj-ali-a87a22268/) · [GitHub](https://github.com/amiineee863)
